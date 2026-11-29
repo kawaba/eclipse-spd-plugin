@@ -179,6 +179,9 @@ var SPD_PATTERNS = `
       │    ├─SQL を見やすく整形する
       │    └─Open Session in View を有効にしない
       │
+      ├─初期データ
+      │    └─SQL で初期データを入力する　※src/main/resources/data.sql の INSERT 文を実行する
+      │
       └─H2コンソール
             ├─H2コンソールを有効にする
             └─パス：/h2-console
