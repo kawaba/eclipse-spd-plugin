@@ -135,7 +135,7 @@
       <a class="helplink" id="lnkGuide" href="#" target="_blank" rel="noopener noreferrer" title="SPDの解説・書き方">&#x1F4D6;</a>
       <a class="helplink" id="lnkPattern" href="#" target="_blank" rel="noopener noreferrer" title="SPDの記述パターン">&#x1F4A1;</a>
     </div>
-    <h1>SPD Editor<span class="ver">ver. 1.30.0</span></h1>
+    <h1>SPD Editor<span class="ver">ver. 1.31.1</span></h1>
   </div>
 </div>
 
@@ -356,6 +356,7 @@ function renderToolbox(){
     else if (id === "__copy")  { b.textContent = "Export"; b.title = "SPDをクリップボードへエクスポート（コメント付き・行頭や前後の余白は詰める）。範囲選択中はその部分だけをExport。Shift+クリックでコメント記号なし・余白もそのままExport。JavaSE・Spring では Alt+クリックで全行の行頭に「#」を付けてExport（application.properties 用）"; }
     else if (id === "__paste") { b.textContent = "Import"; b.title = "クリップボードからSPDをインポート（/* */・\"\"\"・<!--/* */--> の囲み記号と、JavaSE・Spring では行頭の # を取り除く）。Shift+クリックでカーソル位置に部分Import（既存は消さず矩形を上書き）"; }
     else if (id === "__clear") { b.textContent = "全消去"; b.title = "全消去（グリッド全体を空にする）"; }
+    else if (id === "※")    { b.textContent = id; b.title = "注記（置いたあと続けて文字を入力できる）"; }
     else if (id === "←")    { b.textContent = id; b.title = "代入"; }
     else if (id === "→")    { b.textContent = id; b.title = currentLang === "thymeleaf" ? "送信先・移動先" : "送る"; }
     else if (id === "⇒")    { b.textContent = id; b.title = "入力"; }
@@ -494,11 +495,11 @@ function applyTool(id, e){
     data[key(x, y)] = id;
     refreshColumn(x);
     logOp("sym", { s: id, x, y });
-    /* │ は連続描画しやすいよう1つ下へ。─ は1つ右へ進めて文字入力モードへ
-       （ラベルを続けて打てる。ESCで入力破棄＝既存のテキストモードESC処理） */
+    /* │ は連続描画しやすいよう1つ下へ。─・※ は1つ右へ進めて文字入力モードへ
+       （ラベル・注記を続けて打てる。ESCで入力破棄＝既存のテキストモードESC処理） */
     if (id === "│"){
       setCaret(x, Math.min(ROWS - 1, y + 1), 0);
-    } else if (id === "─"){
+    } else if (id === "─" || id === "※"){
       setCaret(Math.min(COLS - 1, x + 1), y, 0);
       current = "__text";
       textRunInfo = null;
@@ -514,10 +515,11 @@ function applyTool(id, e){
     caret.slot = 0;
     flush(id);
     logOp("sym", { s: id, x, y });
-    /* 括弧記号は中身を追記しやすいよう、カーソルを括弧の中央へ置く（v1.21.0）。
-       前半の文字幅を半角単位で数え、マスとスロットに直す（全角＝2、半角＝1） */
-    if (BRACKET_SYMBOLS.includes(id)){
-      const units = [...id].slice(0, id.length / 2).reduce((n, ch) => n + (isHalf(ch) ? 1 : 2), 0);
+    /* 括弧記号は中身を追記しやすいよう、カーソルを括弧の中央へ置く（v1.21.0。◇─switch() は () の中・v1.31.1）。
+       前の文字幅を半角単位で数え、マスとスロットに直す（全角＝2、半角＝1） */
+    const inner = innerCaretOffset(id);
+    if (inner !== null){
+      const units = [...id].slice(0, inner).reduce((n, ch) => n + (isHalf(ch) ? 1 : 2), 0);
       const cx = x + Math.floor(units / 2);
       if (cx < COLS) setCaret(cx, y, units % 2);
     }
@@ -527,6 +529,14 @@ function applyTool(id, e){
   }
 
   updateInfo();
+}
+
+/* 置いたあとカーソルを中に置く記号なら、その前の文字数を返す（それ以外は null）。
+   括弧記号は括弧の中央（v1.21.0）、◇─switch() は () の中（v1.31.1） */
+function innerCaretOffset(id){
+  if (BRACKET_SYMBOLS.includes(id)) return id.length / 2;
+  if (id === "◇─switch()") return id.length - 1;
+  return null;
 }
 
 /* 記号・罫線を文字入力欄（#cap）のカーソル位置へ挿入する。
@@ -540,7 +550,8 @@ function insertIntoCap(str){
   capIn.del += [...el.value.slice(s, t)].length; // 選択して置き換えた分
   el.value = el.value.slice(0, s) + str + el.value.slice(t);
   // 括弧記号はカーソルを括弧の中央へ（v1.21.0）
-  const pos = s + (BRACKET_SYMBOLS.includes(str) ? str.length / 2 : str.length);
+  const inner = innerCaretOffset(str);
+  const pos = s + (inner !== null ? inner : str.length);
   el.focus();
   el.setSelectionRange(pos, pos);
 }
